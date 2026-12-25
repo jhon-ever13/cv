@@ -1,20 +1,33 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# CV Studio · Generador de Plantillas de Currículum Vitae
 
-# Run and deploy your AI Studio app
+Aplicación web 100% local (sin necesidad de API keys ni backend) para crear, personalizar y exportar currículums profesionales en PDF.
 
-This contains everything you need to run your app locally.
+## Características
 
-View your app in AI Studio: https://ai.studio/apps/drive/1nhM99vl7Ygg6WH0xuMRlRQCUgxDi1Xjw
+- **4 plantillas listas para usar**:
+  - **Moderno**: diseño de 2 columnas con barra lateral de color, barras de nivel y línea temporal.
+  - **Clásico ATS**: diseño editorial de 1 columna optimizado para lectura rápida y filtros ATS.
+  - **Ejecutivo**: cabecera oscura destacada con resumen ejecutivo y cuadrícula balanceada.
+  - **Minimalista**: diseño limpio con cuadrícula suiza y jerarquía tipográfica clara.
+- **Personalización en vivo**: paleta de colores + color personalizado, 3 tipografías (`Inter`, `Plus Jakarta Sans`, `Merriweather`), 3 tamaños de letra, formato **A4** o **Carta**, y visibilidad por sección.
+- **Editor completo**: datos personales con foto opcional, perfil profesional, experiencia con logros y reordenamiento, educación, habilidades con categorías y nivel, idiomas, proyectos y certificaciones.
+- **Guardado automático y respaldo**: persiste los cambios en `localStorage` y permite **exportar/importar en JSON**.
+- **Exportación a PDF nítida**: estilos `@media print` optimizados para generar PDFs con texto vectorial seleccionable y colores exactos.
 
-## Run Locally
+## Ejecutar en local
 
-**Prerequisites:**  Node.js
+**Requisitos:** Node.js 18+
 
+```bash
+npm install
+npm run dev
+```
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
+
+## Compilar para producción
+
+```bash
+npm run build
+npm run preview
+```

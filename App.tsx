@@ -1,88 +1,135 @@
-
-import React, { useState, useCallback } from 'react';
-import { Header } from './components/Header';
-import { InputSection } from './components/InputSection';
-import { ResultsSection } from './components/ResultsSection';
-import { analyzeCandidateProfile } from './services/geminiService';
-import type { AnalysisResult } from './types';
+import React, { useCallback, useEffect, useState } from 'react';
+import { CVPreview } from './components/CVPreview';
+import { EditorPanel } from './components/EditorPanel';
+import { Toolbar } from './components/Toolbar';
+import { EMPTY_CV_DATA, SAMPLE_CV_DATA } from './data/defaultCV';
+import type { CVData, CVDesignConfig, CVDocument } from './types';
+import {
+  exportCVToJson,
+  importCVFromJson,
+  loadCVDocument,
+  saveCVDocument,
+} from './utils/storage';
 
 const App: React.FC = () => {
-    const [jobRequirements, setJobRequirements] = useState<string>('');
-    const [candidateFiles, setCandidateFiles] = useState<File[]>([]);
-    const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
-    const [isLoading, setIsLoading] = useState<boolean>(false);
-    const [error, setError] = useState<string | null>(null);
+  const [doc, setDoc] = useState<CVDocument>(() => loadCVDocument());
+  const [mobileView, setMobileView] = useState<'editor' | 'preview'>('editor');
+  const [toast, setToast] = useState<string | null>(null);
 
-    const handleAnalyze = useCallback(async () => {
-        if (!jobRequirements && candidateFiles.length === 0) {
-            setError('Por favor, proporciona los requisitos del puesto y al menos un CV.');
-            return;
-        }
-        if (candidateFiles.length === 0) {
-            setError('Por favor, sube al menos un archivo de CV.');
-            return;
-        }
-         if (!jobRequirements) {
-            setError('Por favor, describe los requisitos del puesto.');
-            return;
-        }
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+  }, []);
 
-        setIsLoading(true);
-        setError(null);
-        setAnalysisResult(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
-        try {
-            const result = await analyzeCandidateProfile(jobRequirements, candidateFiles);
-            if (result.status === 'ERROR_OCR' && result.details) {
-                 setError(`Error al procesar el archivo: ${result.details}`);
-                 setAnalysisResult(null);
-            } else {
-                 setAnalysisResult(result);
-            }
-        } catch (err) {
-            console.error(err);
-            const errorMessage = err instanceof Error ? err.message : 'Ocurrió un error inesperado al contactar la IA.';
-            setError(`Error en el análisis: ${errorMessage}`);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [jobRequirements, candidateFiles]);
-    
-    const resetForm = useCallback(() => {
-        setJobRequirements('');
-        setCandidateFiles([]);
-        setAnalysisResult(null);
-        setError(null);
-        setIsLoading(false);
-    }, []);
+  // Guardado automático en localStorage
+  useEffect(() => {
+    saveCVDocument(doc);
+  }, [doc]);
 
-    return (
-        <div className="min-h-screen bg-slate-100 font-sans">
-            <Header />
-            <main className="container mx-auto px-4 py-8 max-w-5xl">
-                <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-slate-200">
-                    <InputSection
-                        jobRequirements={jobRequirements}
-                        setJobRequirements={setJobRequirements}
-                        candidateFiles={candidateFiles}
-                        setCandidateFiles={setCandidateFiles}
-                        onAnalyze={handleAnalyze}
-                        isLoading={isLoading}
-                        onReset={resetForm}
-                    />
-                </div>
+  // Sincronizar título del documento para que al exportar PDF salga con el nombre del usuario
+  useEffect(() => {
+    const name = doc.data.personalInfo.fullName.trim();
+    document.title = name ? `CV - ${name}` : 'CV Studio · Plantillas de Currículum Vitae';
+  }, [doc.data.personalInfo.fullName]);
 
-                <ResultsSection
-                    result={analysisResult}
-                    isLoading={isLoading}
-                    error={error}
-                />
-            </main>
-             <footer className="text-center py-4 text-slate-500 text-sm">
-                <p>Desarrollado por un asistente de IA para optimizar procesos de RRHH.</p>
-            </footer>
+  const handleChangeData = useCallback((updater: (prev: CVData) => CVData) => {
+    setDoc((prev) => ({
+      ...prev,
+      data: updater(prev.data),
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const handleChangeDesign = useCallback((next: Partial<CVDesignConfig>) => {
+    setDoc((prev) => ({
+      ...prev,
+      design: { ...prev.design, ...next },
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const handleExportPdf = useCallback(() => {
+    window.print();
+  }, []);
+
+  const handleExportJson = useCallback(() => {
+    exportCVToJson(doc);
+    showToast('Respaldo JSON descargado.');
+  }, [doc, showToast]);
+
+  const handleImportJson = useCallback(
+    async (file: File) => {
+      try {
+        const imported = await importCVFromJson(file);
+        setDoc(imported);
+        showToast('Datos del CV importados correctamente.');
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'No se pudo leer el archivo JSON.';
+        showToast(message);
+      }
+    },
+    [showToast]
+  );
+
+  const handleLoadSample = useCallback(() => {
+    if (!window.confirm('¿Cargar los datos de ejemplo? Se reemplazarán los textos actuales.')) return;
+    setDoc((prev) => ({
+      ...prev,
+      data: structuredClone(SAMPLE_CV_DATA),
+      updatedAt: new Date().toISOString(),
+    }));
+    showToast('Datos de ejemplo restaurados.');
+  }, [showToast]);
+
+  const handleClearAll = useCallback(() => {
+    if (!window.confirm('¿Vaciar todos los campos del currículum?')) return;
+    setDoc((prev) => ({
+      ...prev,
+      data: structuredClone(EMPTY_CV_DATA),
+      updatedAt: new Date().toISOString(),
+    }));
+    showToast('Formulario limpiado.');
+  }, [showToast]);
+
+  return (
+    <div className="print-root h-screen flex flex-col bg-slate-100 overflow-hidden">
+      <Toolbar
+        mobileView={mobileView}
+        setMobileView={setMobileView}
+        onExportPdf={handleExportPdf}
+        onExportJson={handleExportJson}
+        onImportJson={handleImportJson}
+        onLoadSample={handleLoadSample}
+        onClearAll={handleClearAll}
+      />
+
+      <div className="print-root flex-1 flex min-h-0 overflow-hidden">
+        <div className={`${mobileView === 'editor' ? 'flex' : 'hidden'} lg:flex w-full lg:w-auto min-h-0`}>
+          <EditorPanel
+            data={doc.data}
+            design={doc.design}
+            onChangeData={handleChangeData}
+            onChangeDesign={handleChangeDesign}
+          />
         </div>
-    );
+
+        <div className={`${mobileView === 'preview' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 min-h-0 print-root`}>
+          <CVPreview data={doc.data} design={doc.design} />
+        </div>
+      </div>
+
+      {toast && (
+        <div className="no-print fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
 };
 
 export default App;
